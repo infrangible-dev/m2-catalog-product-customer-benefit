@@ -1,11 +1,19 @@
 {
     "name": "infrangible/m2-catalog-product-customer-benefit",
-    "description": "Infrangible Magento 2 Catalog Product Customer Benefit",
+    "description": "Reward purchases with follow-up prices: buying a product, optionally with a specific option, gives registered customers a special price or discount on another product.",
     "type": "magento2-module",
     "version": "3.0.1",
     "license": "MIT",
     "keywords": [
-        "Magento"
+        "Magento",
+        "Magento 2",
+        "Adobe Commerce",
+        "Pricing",
+        "Customers",
+        "Product options",
+        "loyalty prices after purchase",
+        "follow-up discount for customers",
+        "reward purchases with special prices"
     ],
     "homepage": "https://github.com/infrangible-dev/m2-catalog-product-customer-benefit",
     "authors": [
