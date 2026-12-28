@@ -2,39 +2,57 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Block\Product\View\Options\Type;
 
 use Magento\Catalog\Block\Product\View\Options\AbstractOptions;
-use Magento\Catalog\Model\Product\Option;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * The checkbox of the option type "Customer Benefit" on the product page.
  */
 class CustomerBenefit extends AbstractOptions
 {
-    public function getPreconfiguredValue(Option $option)
+    /**
+     * Returns the price of the option, or null if no benefit is available.
+     *
+     * @return float|null
+     */
+    public function getBenefitPrice(): ?float
     {
-        return $this->getProduct()->getPreconfiguredValues()->getData('options/' . $option->getId());
+        // Magento declares the price as always set
+        /** @var float|null $price */
+        $price = $this->getOption()->getPrice();
+
+        return $price;
     }
 
-    public function getCurrencyByStore(float $price)
+    /**
+     * Checks whether the option was selected when the shopper edits the product in the cart.
+     *
+     * @return bool
+     */
+    public function isSelected(): bool
     {
-        return $this->pricingHelper->currencyByStore(
-            $price,
-            $this->getProduct()->getStore(),
-            false
-        );
+        $values = $this->getProduct()->getPreconfiguredValues();
+
+        return $this->getBenefitPrice() !== null &&
+            $values->getData('options/' . $this->getOption()->getId());
     }
 
-    public function formatPrice(float $price): string
+    /**
+     * Returns the price as text.
+     *
+     * @param float $price
+     *
+     * @return string
+     */
+    public function getPriceText(float $price): string
     {
-        return parent::_formatPrice(
-            [
-                'is_percent'    => false,
-                'pricing_value' => $price
-            ]
-        );
+        return $this->_formatPrice(['is_percent' => false, 'pricing_value' => $price]);
     }
 }

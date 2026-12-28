@@ -2,64 +2,46 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Block\Adminhtml\CustomerBenefit\Tab;
 
+use Exception;
 use Infrangible\BackendWidget\Block\Grid\Tab;
+use Infrangible\CatalogProductCustomerBenefit\Traits\CustomerBenefitColumns;
 use Magento\Framework\Data\Collection\AbstractDb;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * The list of benefits on the page of their source product.
  */
 class Grid extends Tab
 {
+    use CustomerBenefitColumns;
+
+    /**
+     * All benefits are shown.
+     *
+     * @param AbstractDb $collection
+     *
+     * @return void
+     */
+    // phpcs:ignore Magento2.CodeAnalysis.EmptyBlock -- hook
     protected function prepareCollection(AbstractDb $collection): void
     {
     }
 
     /**
-     * @throws \Exception
+     * Adds the columns.
+     *
+     * @return void
+     * @throws Exception
      */
     protected function prepareFields(): void
     {
-        $this->addProductNameColumn(
-            'target_product_id',
-            __('Target Product')->render()
-        );
-
-        $this->addNumberColumn(
-            'price',
-            __('Price')->render()
-        );
-
-        $this->addNumberColumn(
-            'discount',
-            __('Discount')->render()
-        );
-
-        $this->addNumberColumn(
-            'limit',
-            __('Limit')->render()
-        );
-
-        $this->addNumberColumn(
-            'created_at_days_before',
-            __('Days After Created At')->render()
-        );
-
-        $this->addCustomerGroupsColumn('customer_group_ids');
-
-        $this->addNumberColumn(
-            'priority',
-            __('Priority')->render()
-        );
-
-        $this->addWebsiteNameColumn('website_id');
-
-        $this->addYesNoColumn(
-            'active',
-            __('Active')->render()
-        );
+        $this->addCustomerBenefitColumns();
     }
 }

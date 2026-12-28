@@ -2,18 +2,24 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Plugin\Catalog\Ui\DataProvider\Product\Form\Modifier;
 
 use FeWeDev\Base\Arrays;
+use Infrangible\CatalogProductCustomerBenefit\Model\Product\Option\Type\CustomerBenefit;
+use Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions as Modifier;
 use Magento\Ui\Component\Form\Element\Checkbox;
 use Magento\Ui\Component\Form\Element\DataType\Text;
 use Magento\Ui\Component\Form\Element\Input;
 use Magento\Ui\Component\Form\Field;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Adds the option type "Customer Benefit" and its fields to the custom options of a product in the admin.
  */
 class CustomOptions
 {
@@ -21,127 +27,110 @@ class CustomOptions
 
     public const FIELD_FRONTEND_NAME = 'frontend';
 
-    /** @var Arrays */
-    protected $arrays;
+    /** The path to the parts of a custom option in the configuration of the form. */
+    private const PATH_OPTION = [
+        Modifier::GROUP_CUSTOM_OPTIONS_NAME,
+        'children',
+        Modifier::GRID_OPTIONS_NAME,
+        'children',
+        'record',
+        'children',
+        Modifier::CONTAINER_OPTION,
+        'children'
+    ];
 
-    public function __construct(Arrays $arrays)
+    /**
+     * @param Arrays $arrays
+     */
+    public function __construct(protected Arrays $arrays)
     {
-        $this->arrays = $arrays;
     }
 
     /**
+     * Adds the fields and shows them for the option type.
+     *
+     * @param Modifier $subject
+     * @param array $result
+     *
+     * @return array
+     * @phpstan-param array<string, mixed> $result
+     * @phpstan-return array<int|string, mixed>
      * @noinspection PhpUnusedParameterInspection
      */
-    public function afterModifyMeta(
-        \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions $subject,
-        array $meta
-    ): array {
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_TYPE_STATIC_NAME,
-                'children',
-                self::FIELD_FRONTEND_NAME
-            ],
-            $this->getFrontendFieldConfig(100)
+    public function afterModifyMeta(Modifier $subject, array $result): array
+    {
+        $fieldsPath = array_merge(self::PATH_OPTION, [Modifier::CONTAINER_TYPE_STATIC_NAME, 'children']);
+
+        $result = $this->arrays->addDeepValue(
+            $result,
+            array_merge($fieldsPath, [self::FIELD_FRONTEND_NAME]),
+            $this->getFieldConfig(
+                [
+                    'label'       => __('Show in Frontend'),
+                    'formElement' => Checkbox::NAME,
+                    'dataScope'   => self::FIELD_FRONTEND_NAME,
+                    'sortOrder'   => 100,
+                    'value'       => '1',
+                    'valueMap'    => ['true' => '1', 'false' => '0']
+                ]
+            )
         );
 
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_TYPE_STATIC_NAME,
-                'children',
-                self::FIELD_LABEL_NAME
-            ],
-            $this->getLabelFieldConfig(110)
+        $result = $this->arrays->addDeepValue(
+            $result,
+            array_merge($fieldsPath, [self::FIELD_LABEL_NAME]),
+            $this->getFieldConfig(
+                [
+                    'label'       => __('Label'),
+                    'formElement' => Input::NAME,
+                    'dataScope'   => self::FIELD_LABEL_NAME,
+                    'sortOrder'   => 110
+                ]
+            )
         );
 
         return $this->arrays->addDeepValue(
-            $meta,
+            $result,
+            array_merge(
+                self::PATH_OPTION,
+                [
+                    Modifier::CONTAINER_COMMON_NAME,
+                    'children',
+                    Modifier::FIELD_TYPE_NAME,
+                    'arguments',
+                    'data',
+                    'config',
+                    'groupsConfig',
+                    'benefit'
+                ]
+            ),
             [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::FIELD_TYPE_NAME,
-                'arguments',
-                'data',
-                'config',
-                'groupsConfig',
-                'benefit'
-            ],
-            [
-                'values'  => ['benefit_checkbox'],
+                'values'  => [CustomerBenefit::TYPE_CHECKBOX],
                 'indexes' => [
-                    \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_TYPE_STATIC_NAME,
-                    \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::FIELD_SKU_NAME,
-                    CustomOptions::FIELD_FRONTEND_NAME,
-                    CustomOptions::FIELD_LABEL_NAME
+                    Modifier::CONTAINER_TYPE_STATIC_NAME,
+                    Modifier::FIELD_SKU_NAME,
+                    self::FIELD_FRONTEND_NAME,
+                    self::FIELD_LABEL_NAME
                 ]
             ]
         );
     }
 
-    protected function getLabelFieldConfig(int $sortOrder): array
+    /**
+     * Returns the configuration of a field.
+     *
+     * @param array $config
+     *
+     * @return array
+     * @phpstan-param array<string, mixed> $config
+     * @phpstan-return array<string, mixed>
+     */
+    private function getFieldConfig(array $config): array
     {
         return [
             'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Label'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Input::NAME,
-                        'dataScope'     => static::FIELD_LABEL_NAME,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder
-                    ],
-                ],
-            ],
-        ];
-    }
-
-    protected function getFrontendFieldConfig(int $sortOrder): array
-    {
-        return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Show in Frontend'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Checkbox::NAME,
-                        'dataScope'     => static::FIELD_FRONTEND_NAME,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder,
-                        'value'         => '1',
-                        'valueMap'      => [
-                            'true'  => '1',
-                            'false' => '0'
-                        ],
-                    ],
-                ],
-            ],
+                'data' => ['config' => array_merge(['componentType' => Field::NAME, 'dataType' => Text::NAME], $config)]
+            ]
         ];
     }
 }

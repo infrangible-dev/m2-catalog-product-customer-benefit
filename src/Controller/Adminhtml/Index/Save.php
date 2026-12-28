@@ -2,26 +2,20 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Controller\Adminhtml\Index;
 
 use Infrangible\CatalogProductCustomerBenefit\Traits\CustomerBenefit;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Saves a benefit.
  */
 class Save extends \Infrangible\BackendWidget\Controller\Backend\Object\Save
 {
     use CustomerBenefit;
-
-    protected function getObjectCreatedMessage(): string
-    {
-        return __('The customer benefit has been created.')->render();
-    }
-
-    protected function getObjectUpdatedMessage(): string
-    {
-        return __('The customer benefit has been saved.')->render();
-    }
 }

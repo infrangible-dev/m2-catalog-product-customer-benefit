@@ -2,18 +2,27 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Model\ResourceModel\CustomerBenefit;
 
 use Infrangible\CatalogProductCustomerBenefit\Model\CustomerBenefit;
 use Magento\Framework\Model\ResourceModel\Db\Collection\AbstractCollection;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * The benefits.
  */
 class Collection extends AbstractCollection
 {
+    /**
+     * Sets the model and the resource model.
+     *
+     * @return void
+     */
     protected function _construct(): void
     {
         $this->_init(
@@ -22,78 +31,69 @@ class Collection extends AbstractCollection
         );
     }
 
-    protected function _afterLoad(): Collection
+    /**
+     * Only returns the benefits of a source product.
+     *
+     * @param int $productId
+     *
+     * @return void
+     */
+    public function addSourceProductFilter(int $productId): void
     {
-        parent::_afterLoad();
-
-        /** @var CustomerBenefit $item */
-        foreach ($this->_items as $item) {
-            $customerGroupIds = $item->getData('customer_group_ids');
-
-            if ($customerGroupIds && ! is_array($customerGroupIds)) {
-                $item->setData(
-                    'customer_group_ids',
-                    explode(
-                        ',',
-                        $customerGroupIds
-                    )
-                );
-            } else {
-                $item->setData(
-                    'customer_group_ids',
-                    []
-                );
-            }
-        }
-
-        return $this;
+        $this->getSelect()->where('main_table.source_product_id = ?', $productId);
     }
 
-    public function addSourceProductFilter(int $productId)
+    /**
+     * Only returns benefits that depend on an option and on the dates of the customer.
+     *
+     * @return void
+     */
+    public function addOptionPeriodFilter(): void
     {
-        $this->addFieldToFilter(
-            'source_product_id',
-            $productId
-        );
+        $this->getSelect()->where('main_table.source_product_option_id IS NOT NULL');
+        $this->getSelect()->where('main_table.created_at_days_before > 0');
     }
 
-    public function addSourceProductOptionFilter(int $optionId)
+    /**
+     * Only returns active benefits.
+     *
+     * @return void
+     */
+    public function addActiveFilter(): void
     {
-        $this->addFieldToFilter(
-            'source_product_option_id',
-            $optionId
-        );
+        $this->getSelect()->where('main_table.active = ?', 1);
     }
 
-    public function addActiveFilter()
+    /**
+     * Sorts by priority, the highest first.
+     *
+     * @return void
+     */
+    public function addPriorityOrder(): void
     {
-        $this->getSelect()->where(
-            'main_table.active = ?',
-            1
-        );
+        $this->getSelect()->order(['main_table.priority DESC', 'main_table.id ASC']);
     }
 
-    public function addPriorityOrder()
+    /**
+     * Only returns the benefits of a website and the ones of all websites.
+     *
+     * @param int $websiteId
+     *
+     * @return void
+     */
+    public function addWebsiteFilter(int $websiteId): void
     {
-        $this->getSelect()->order('main_table.priority DESC');
+        $this->getSelect()->where('main_table.website_id IN (?)', [0, $websiteId]);
     }
 
-    public function addWebsiteFilter(int $websiteId, bool $includeAdmin = true)
-    {
-        if ($includeAdmin) {
-            $this->getSelect()->where(
-                'main_table.website_id IN (?)',
-                [0, $websiteId]
-            );
-        } else {
-            $this->getSelect()->where(
-                'main_table.website_id = ?',
-                $websiteId
-            );
-        }
-    }
-
-    public function addCustomerGroupFilter(int $customerGroupId)
+    /**
+     * Only returns the benefits of a customer group and the ones of all groups.
+     *
+     * @param int $customerGroupId
+     *
+     * @return void
+     */
+    public function addCustomerGroupFilter(int $customerGroupId): void
     {
         $this->getSelect()->where(
             'FIND_IN_SET(?, main_table.customer_group_ids) > 0 OR main_table.customer_group_ids IS NULL',

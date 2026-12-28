@@ -1,8 +1,8 @@
-<?xml version="1.0" ?>
+<?xml version="1.0"?>
 
 <!--
  * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
@@ -13,9 +13,11 @@
             <resource>Infrangible_CatalogProductCustomerBenefit::infrangible_catalogproductcustomerbenefit</resource>
             <group id="customer" sortOrder="10" showInWebsite="1" showInStore="1" showInDefault="1" translate="label">
                 <label>Customer</label>
-                <field id="check" translate="label" type="multiselect" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="check" translate="label comment" type="multiselect" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Check</label>
+                    <comment>Customer attributes with further dates for "Days After Created At". The latest of these dates and of the creation of the account counts.</comment>
                     <source_model>Infrangible\Core\Model\Config\Source\Attribute\Customer</source_model>
+                    <can_be_empty>1</can_be_empty>
                 </field>
             </group>
         </section>

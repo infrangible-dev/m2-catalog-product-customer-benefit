@@ -2,87 +2,52 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Block\Adminhtml\CustomerBenefit;
 
+use Exception;
+use Infrangible\CatalogProductCustomerBenefit\Traits\CustomerBenefitColumns;
 use Magento\Framework\Data\Collection\AbstractDb;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * The list of benefits.
  */
 class Grid extends \Infrangible\BackendWidget\Block\Grid
 {
+    use CustomerBenefitColumns;
+
+    /**
+     * All benefits are shown.
+     *
+     * @param AbstractDb $collection
+     *
+     * @return void
+     */
+    // phpcs:ignore Magento2.CodeAnalysis.EmptyBlock -- hook
     protected function prepareCollection(AbstractDb $collection): void
     {
     }
 
     /**
-     * @throws \Exception
+     * Adds the columns.
+     *
+     * @return void
+     * @throws Exception
      */
     protected function prepareFields(): void
     {
-        $this->addProductNameColumn(
-            'source_product_id',
-            __('Source Product')->render()
-        );
-
-        $this->addProductOptionColumn(
-            'source_product_option_id',
-            __('Source Product Option')->render()
-        );
-
-        $this->addProductOptionValueColumn(
-            'source_product_option_value_id',
-            __('Source Product Option Value')->render()
-        );
-
-        $this->addProductNameColumn(
-            'target_product_id',
-            __('Target Product')->render()
-        );
-
-        $this->addNumberColumn(
-            'price',
-            __('Price')->render()
-        );
-
-        $this->addNumberColumn(
-            'discount',
-            __('Discount')->render()
-        );
-
-        $this->addNumberColumn(
-            'limit',
-            __('Limit')->render()
-        );
-
-        $this->addNumberColumn(
-            'created_at_days_before',
-            __('Days After Created At')->render()
-        );
-
-        $this->addCustomerGroupsColumn('customer_group_ids');
-
-        $this->addTextColumn(
-            'api_flag',
-            __('API Flag')->render()
-        );
-
-        $this->addNumberColumn(
-            'priority',
-            __('Priority')->render()
-        );
-
-        $this->addWebsiteNameColumn('website_id');
-
-        $this->addYesNoColumn(
-            'active',
-            __('Active')->render()
-        );
+        $this->addProductNameColumn('source_product_id', (string)__('Source Product'));
+        $this->addCustomerBenefitColumns();
     }
 
     /**
+     * These columns are only shown on request.
+     *
      * @return string[]
      */
     protected function getHiddenFieldNames(): array

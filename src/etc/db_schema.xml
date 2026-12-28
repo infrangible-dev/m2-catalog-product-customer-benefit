@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+
+<!--
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="catalog_product_customer_benefit" resource="default" engine="innodb" comment="Customer Benefits of Products">
+        <column xsi:type="int" name="id" padding="10" unsigned="true" nullable="false" identity="true" comment="ID"/>
+        <column xsi:type="int" name="source_product_id" padding="10" unsigned="true" nullable="false" comment="Source Product ID"/>
+        <column xsi:type="int" name="source_product_option_id" padding="10" unsigned="true" nullable="true" comment="Source Product Option ID"/>
+        <column xsi:type="int" name="source_product_option_value_id" padding="10" unsigned="true" nullable="true" comment="Source Product Option Value ID"/>
+        <column xsi:type="int" name="target_product_id" padding="10" unsigned="true" nullable="false" comment="Target Product ID"/>
+        <column xsi:type="decimal" name="price" scale="2" precision="20" unsigned="false" nullable="true" comment="Price"/>
+        <column xsi:type="smallint" name="discount" padding="5" unsigned="true" nullable="true" comment="Discount in Percent"/>
+        <column xsi:type="smallint" name="limit" padding="5" unsigned="true" nullable="true" comment="Limit of the Quantity"/>
+        <column xsi:type="smallint" name="created_at_days_before" padding="5" unsigned="true" nullable="true" comment="Days After Created At"/>
+        <column xsi:type="text" name="customer_group_ids" nullable="true" comment="Customer Group IDs"/>
+        <column xsi:type="text" name="api_flag" nullable="true" comment="API Flag"/>
+        <column xsi:type="smallint" name="priority" padding="5" unsigned="true" nullable="false" default="100" comment="Priority"/>
+        <column xsi:type="smallint" name="website_id" padding="5" unsigned="true" nullable="false" default="0" comment="Website ID"/>
+        <column xsi:type="smallint" name="active" padding="5" unsigned="true" nullable="false" default="0" comment="Active"/>
+        <column xsi:type="datetime" name="created_at" on_update="false" nullable="false" comment="Creation Time"/>
+        <column xsi:type="datetime" name="updated_at" on_update="false" nullable="false" comment="Update Time"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="CATALOG_PRODUCT_CUSTOMER_BENEFIT_SOURCE_PRODUCT_ID_CATALOG_PRODUCT_ENTITY_ENTITY_ID" table="catalog_product_customer_benefit" column="source_product_id" referenceTable="catalog_product_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="CATALOG_PRODUCT_CUSTOMER_BENEFIT_TARGET_PRODUCT_ID_CATALOG_PRODUCT_ENTITY_ENTITY_ID" table="catalog_product_customer_benefit" column="target_product_id" referenceTable="catalog_product_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="CATALOG_PRODUCT_CUSTOMER_BENEFIT_WEBSITE_ID_STORE_WEBSITE_WEBSITE_ID" table="catalog_product_customer_benefit" column="website_id" referenceTable="store_website" referenceColumn="website_id" onDelete="CASCADE"/>
+        <index referenceId="CATALOG_PRODUCT_CUSTOMER_BENEFIT_SOURCE_PRODUCT_ID" indexType="btree">
+            <column name="source_product_id"/>
+        </index>
+    </table>
+    <table name="catalog_product_option" resource="default">
+        <column xsi:type="smallint" name="frontend" padding="5" unsigned="true" nullable="true" comment="Show in Frontend"/>
+        <column xsi:type="varchar" name="label" length="255" nullable="true" comment="Label"/>
+    </table>
+</schema>

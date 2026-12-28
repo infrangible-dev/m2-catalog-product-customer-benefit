@@ -2,7 +2,7 @@
     "name": "infrangible/m2-catalog-product-customer-benefit",
     "description": "Reward purchases with follow-up prices: buying a product, optionally with a specific option, gives registered customers a special price or discount on another product.",
     "type": "magento2-module",
-    "version": "3.0.1",
+    "version": "4.0.0",
     "license": "MIT",
     "keywords": [
         "Magento",
@@ -15,7 +15,7 @@
         "follow-up discount for customers",
         "reward purchases with special prices"
     ],
-    "homepage": "https://github.com/infrangible-dev/m2-catalog-product-customer-benefit",
+    "homepage": "https://www.infrangible.dev/modules/catalog-product-customer-benefit",
     "authors": [
         {
             "name": "Andreas Knollmann",
@@ -25,10 +25,26 @@
         }
     ],
     "require": {
-        "php": ">=7.1",
-        "magento/framework": "~102.0.0|~103.0.0",
-        "infrangible/m2-backend-widget": "~3.7.0",
-        "infrangible/m2-catalog-product-customer-price": "~3.0.0"
+        "php": ">=8.1",
+        "fewedev/base": "~2.4.3",
+        "infrangible/m2-backend-widget": "~4.0.9",
+        "infrangible/m2-catalog-product-customer-price": "~4.0.2",
+        "infrangible/m2-catalog-product-price-calculation": "~4.0.2",
+        "infrangible/m2-core": "~5.0.13",
+        "infrangible/m2-foundation": "~3.0.3",
+        "magento/framework": "~103.0.6",
+        "magento/module-backend": "~102.0.6",
+        "magento/module-catalog": "~104.0.6",
+        "magento/module-checkout": "~100.4.6",
+        "magento/module-customer": "~103.0.6",
+        "magento/module-quote": "~101.2.6",
+        "magento/module-sales": "~103.0.6",
+        "magento/module-store": "~101.1.6",
+        "magento/module-ui": "~101.2.6",
+        "psr/log": "~2.0.0||~3.0.0"
+    },
+    "require-dev": {
+        "infrangible/phpstan-magento": "~1.2.0"
     },
     "autoload": {
         "files": [

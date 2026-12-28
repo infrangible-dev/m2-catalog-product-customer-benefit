@@ -2,119 +2,92 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Plugin\Catalog\Model\Product;
 
 use FeWeDev\Base\Variables;
 use Infrangible\CatalogProductCustomerBenefit\Helper\Data;
-use Infrangible\Core\Helper\Product;
-use Infrangible\Core\Helper\Stores;
+use Infrangible\CatalogProductCustomerBenefit\Model\Product\Option\Type\CustomerBenefit;
+use Magento\Framework\Exception\LocalizedException;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * The price of the option type "Customer Benefit" is the price of the target product with the benefit.
  */
 class Option
 {
-    /** @var Variables */
-    protected $variables;
-
-    /** @var Stores */
-    protected $storeHelper;
-
-    /** @var Product */
-    protected $productHelper;
-
-    /** @var Data */
-    protected $helper;
-
-    public function __construct(
-        Stores $storeHelper,
-        Variables $variables,
-        Product $productHelper,
-        Data $helper
-    ) {
-        $this->storeHelper = $storeHelper;
-        $this->variables = $variables;
-        $this->productHelper = $productHelper;
-        $this->helper = $helper;
+    /**
+     * @param Variables $variables
+     * @param Data $helper
+     */
+    public function __construct(protected Variables $variables, protected Data $helper)
+    {
     }
 
     /**
-     * @throws \Exception
+     * Returns the price of the benefit, or null if none is available.
+     *
+     * @param \Magento\Catalog\Model\Product\Option $subject
+     * @param callable $proceed
+     * @param bool $flag
+     *
+     * @return mixed
+     * @throws LocalizedException
      */
     public function aroundGetPrice(
         \Magento\Catalog\Model\Product\Option $subject,
         callable $proceed,
         $flag = false
-    ) {
-        if ($subject->getType() === 'benefit_checkbox' && $subject->getProductId() && $subject->getOptionId()) {
-            return $this->getPrice($subject);
-        }
-
-        return $proceed($flag);
+    ): mixed {
+        return $this->isBenefit($subject) ? $this->getBenefitPrice($subject) : $proceed($flag);
     }
 
     /**
-     * @throws \Exception
+     * Returns the price of the benefit, or null if none is available.
+     *
+     * @param \Magento\Catalog\Model\Product\Option $subject
+     * @param callable $proceed
+     *
+     * @return mixed
+     * @throws LocalizedException
      */
-    public function aroundGetRegularPrice(
-        \Magento\Catalog\Model\Product\Option $subject,
-        callable $proceed
-    ) {
-        if ($subject->getType() === 'benefit_checkbox' && $subject->getProductId() && $subject->getOptionId()) {
-            return $this->getPrice($subject);
-        }
-
-        return $proceed();
-    }
-
-    /**
-     * @throws \Exception
-     */
-    protected function getPrice(\Magento\Catalog\Model\Product\Option $option)
+    public function aroundGetRegularPrice(\Magento\Catalog\Model\Product\Option $subject, callable $proceed): mixed
     {
-        if (! $option->getData(\Magento\Catalog\Model\Product\Option::KEY_PRICE)) {
-            $sourceProductId = $this->variables->intValue($option->getProductId());
-            $sourceProductOptionId = $this->variables->intValue($option->getOptionId());
+        return $this->isBenefit($subject) ? $this->getBenefitPrice($subject) : $proceed();
+    }
 
-            $customerBenefits = $this->helper->getSourceProductOptionCustomerBenefits(
-                $sourceProductId,
-                $sourceProductOptionId,
-                true
-            );
+    /**
+     * Checks whether the option is a saved option of the type "Customer Benefit".
+     *
+     * @param \Magento\Catalog\Model\Product\Option $option
+     *
+     * @return bool
+     */
+    private function isBenefit(\Magento\Catalog\Model\Product\Option $option): bool
+    {
+        return $option->getType() === CustomerBenefit::TYPE_CHECKBOX &&
+            $option->getData('product_id') && $option->getData('option_id');
+    }
 
-            if (count($customerBenefits)) {
-                $customerBenefit = reset($customerBenefits);
+    /**
+     * Returns the price of the target product with the benefit.
+     *
+     * @param \Magento\Catalog\Model\Product\Option $option
+     *
+     * @return float|null
+     * @throws LocalizedException
+     */
+    private function getBenefitPrice(\Magento\Catalog\Model\Product\Option $option): ?float
+    {
+        $benefit = $this->helper->getOptionBenefit(
+            $this->variables->intValue($option->getData('product_id')),
+            $this->variables->intValue($option->getData('option_id'))
+        );
 
-                $customerBenefitPrice = $customerBenefit->getPrice();
-
-                if ($customerBenefitPrice) {
-                    if (! is_float($customerBenefitPrice)) {
-                        $customerBenefitPrice = floatval($customerBenefitPrice);
-                    }
-
-                    $option->setPrice($customerBenefitPrice);
-                } else {
-                    $customerBenefitDiscount = $customerBenefit->getDiscount();
-
-                    $targetProduct = $this->productHelper->loadProduct(
-                        $this->variables->intValue($customerBenefit->getTargetProductId()),
-                        $this->variables->intValue($this->storeHelper->getStore()->getId())
-                    );
-
-                    $targetProductFinalPrice = $targetProduct->getFinalPrice();
-
-                    $optionPrice = round(
-                        $targetProductFinalPrice * ((100 - $customerBenefitDiscount) / 100),
-                        2
-                    );
-
-                    $option->setPrice($optionPrice);
-                }
-            }
-        }
-
-        return $option->getData(\Magento\Catalog\Model\Product\Option::KEY_PRICE);
+        return $benefit === null ? null : $this->helper->getTargetProductPrice($benefit);
     }
 }

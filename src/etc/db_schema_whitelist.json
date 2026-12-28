@@ -1,0 +1,37 @@
+{
+    "catalog_product_customer_benefit": {
+        "column": {
+            "id": true,
+            "source_product_id": true,
+            "source_product_option_id": true,
+            "source_product_option_value_id": true,
+            "target_product_id": true,
+            "price": true,
+            "discount": true,
+            "limit": true,
+            "created_at_days_before": true,
+            "customer_group_ids": true,
+            "api_flag": true,
+            "priority": true,
+            "website_id": true,
+            "active": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "CATALOG_PRODUCT_CUSTOMER_BENEFIT_SOURCE_PRODUCT_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "CAT_PRD_CSTR_BENEFIT_SOURCE_PRD_ID_CAT_PRD_ENTT_ENTT_ID": true,
+            "CAT_PRD_CSTR_BENEFIT_TARGET_PRD_ID_CAT_PRD_ENTT_ENTT_ID": true,
+            "CAT_PRD_CSTR_BENEFIT_WS_ID_STORE_WS_WS_ID": true
+        }
+    },
+    "catalog_product_option": {
+        "column": {
+            "frontend": true,
+            "label": true
+        }
+    }
+}

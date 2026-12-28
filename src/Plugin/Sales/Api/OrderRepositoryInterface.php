@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Plugin\Sales\Api;
 
-use FeWeDev\Base\Arrays;
-use FeWeDev\Base\Variables;
-use Magento\Catalog\Api\Data\CustomOptionExtension;
-use Magento\Catalog\Api\Data\ProductOptionExtension;
-use Magento\Catalog\Model\CustomOptions\CustomOption;
-use Magento\Catalog\Model\Product\Option;
+use Magento\Framework\Api\AbstractSimpleObject;
 use Magento\Sales\Api\Data\OrderExtensionFactory;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\Data\OrderItemExtensionFactory;
@@ -17,164 +18,99 @@ use Magento\Sales\Api\Data\OrderSearchResultInterface;
 use Magento\Sales\Model\Order\Item;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Adds the API flags of the granted benefits to orders and their items.
  */
 class OrderRepositoryInterface
 {
-    /** @var Arrays */
-    protected $arrays;
-
-    /** @var Variables */
-    protected $variables;
-
-    /** @var OrderExtensionFactory */
-    protected $orderExtensionFactory;
-
-    /** @var OrderItemExtensionFactory */
-    protected $orderItemExtensionFactory;
-
+    /**
+     * @param OrderExtensionFactory $orderExtensionFactory
+     * @param OrderItemExtensionFactory $orderItemExtensionFactory
+     */
     public function __construct(
-        Arrays $arrays,
-        Variables $variables,
-        OrderExtensionFactory $orderExtensionFactory,
-        OrderItemExtensionFactory $orderItemExtensionFactory
+        protected OrderExtensionFactory $orderExtensionFactory,
+        protected OrderItemExtensionFactory $orderItemExtensionFactory
     ) {
-        $this->arrays = $arrays;
-        $this->variables = $variables;
-        $this->orderExtensionFactory = $orderExtensionFactory;
-        $this->orderItemExtensionFactory = $orderItemExtensionFactory;
     }
 
-    /** @noinspection PhpUnusedParameterInspection */
+    /**
+     * Adds the API flags to the orders of a list.
+     *
+     * @param \Magento\Sales\Api\OrderRepositoryInterface $subject
+     * @param OrderSearchResultInterface $result
+     *
+     * @return OrderSearchResultInterface
+     * @noinspection PhpUnusedParameterInspection
+     */
     public function afterGetList(
         \Magento\Sales\Api\OrderRepositoryInterface $subject,
-        OrderSearchResultInterface $orderSearchResult
+        OrderSearchResultInterface $result
     ): OrderSearchResultInterface {
-        foreach ($orderSearchResult->getItems() as $order) {
-            $this->addCustomerBenefitApiFlag($order);
+        foreach ($result->getItems() as $order) {
+            $this->addApiFlags($order);
         }
 
-        return $orderSearchResult;
+        return $result;
     }
 
-    /** @noinspection PhpUnusedParameterInspection */
+    /**
+     * Adds the API flags to an order.
+     *
+     * @param \Magento\Sales\Api\OrderRepositoryInterface $subject
+     * @param OrderInterface $result
+     *
+     * @return OrderInterface
+     * @noinspection PhpUnusedParameterInspection
+     */
     public function afterGet(
         \Magento\Sales\Api\OrderRepositoryInterface $subject,
-        OrderInterface $order
+        OrderInterface $result
     ): OrderInterface {
-        $this->addCustomerBenefitApiFlag($order);
+        $this->addApiFlags($result);
 
-        return $order;
+        return $result;
     }
 
-    private function addCustomerBenefitApiFlag(OrderInterface $order)
+    /**
+     * Adds the API flags of the items to the items and to the order.
+     *
+     * @param OrderInterface $order
+     *
+     * @return void
+     */
+    private function addApiFlags(OrderInterface $order): void
     {
         $orderApiFlags = [];
 
         foreach ($order->getItems() as $item) {
-            if ($item instanceof Item) {
-                $itemProductOptions = $item->getProductOptions();
+            $apiFlags = $item instanceof Item ?
+                $item->getProductOptions()[ 'customer_benefit_api_flag' ] ?? null : null;
 
-                $apiFlag = $this->arrays->getValue(
-                    $itemProductOptions,
-                    'customer_benefit_api_flag'
-                );
+            if (! is_string($apiFlags) || $apiFlags === '') {
+                continue;
+            }
 
-                if (! $this->variables->isEmpty($apiFlag)) {
-                    $orderApiFlags[] = $apiFlag;
+            $extensionAttributes = $item->getExtensionAttributes() ?? $this->orderItemExtensionFactory->create();
+            $extensionAttributes->setCustomerBenefitApiFlag($apiFlags);
+            $item->setExtensionAttributes($extensionAttributes);
 
-                    $extensionAttributes = $item->getExtensionAttributes();
+            $orderApiFlags[] = $apiFlags;
+        }
 
-                    $extensionAttributes = $extensionAttributes ? : $this->orderItemExtensionFactory->create();
+        if (! $orderApiFlags) {
+            return;
+        }
 
-                    $extensionAttributes->setCustomerBenefitApiFlag($apiFlag);
+        $orderApiFlags = array_unique(explode(',', implode(',', $orderApiFlags)));
 
-                    $item->setExtensionAttributes($extensionAttributes);
-                }
+        $extensionAttributes = $order->getExtensionAttributes() ?? $this->orderExtensionFactory->create();
+        $extensionAttributes->setCustomerBenefitApiFlag(implode(',', $orderApiFlags));
 
-                $itemProductOptionsOptions = $this->arrays->getValue(
-                    $itemProductOptions,
-                    'options',
-                    []
-                );
-
-                foreach ($itemProductOptionsOptions as $itemProductOptionsOption) {
-                    $itemProductOptionsOptionId = $this->arrays->getValue(
-                        $itemProductOptionsOption,
-                        'option_id'
-                    );
-
-                    /** @var Option $productOptionData */
-                    $productOptionData = $item->getProductOption();
-
-                    /** @var ProductOptionExtension $productOptionDataAttributes */
-                    $productOptionDataAttributes = $productOptionData->getExtensionAttributes();
-
-                    $customOptions = $productOptionDataAttributes->getCustomOptions();
-
-                    /** @var CustomOption $customOption */
-                    foreach ($customOptions as $customOption) {
-                        if ($customOption->getOptionId() == $itemProductOptionsOptionId) {
-                            /** @var CustomOptionExtension $customOptionExtensionAttributes */
-                            $customOptionExtensionAttributes = $customOption->getExtensionAttributes();
-
-                            $itemProductOptionsOptionOriginalPrice = $this->arrays->getValue(
-                                $itemProductOptionsOption,
-                                'original_price'
-                            );
-                            if ($itemProductOptionsOptionOriginalPrice !== null) {
-                                $customOptionExtensionAttributes->setOriginalPrice(
-                                    $itemProductOptionsOptionOriginalPrice
-                                );
-                            }
-
-                            $itemProductOptionsOptionDiscount = $this->arrays->getValue(
-                                $itemProductOptionsOption,
-                                'discount'
-                            );
-                            if ($itemProductOptionsOptionDiscount !== null) {
-                                $customOptionExtensionAttributes->setDiscount($itemProductOptionsOptionDiscount);
-                            }
-
-                            $itemProductOptionsOptionPrice = $this->arrays->getValue(
-                                $itemProductOptionsOption,
-                                'price'
-                            );
-                            if ($itemProductOptionsOptionPrice) {
-                                $customOptionExtensionAttributes->setPrice($itemProductOptionsOptionPrice);
-                            }
-
-                            $customOption->setExtensionAttributes($customOptionExtensionAttributes);
-                        }
-                    }
-                }
+        if ($extensionAttributes instanceof AbstractSimpleObject) {
+            foreach ($orderApiFlags as $apiFlag) {
+                $extensionAttributes->setData($apiFlag, true);
             }
         }
 
-        if (! $this->variables->isEmpty($orderApiFlags)) {
-            $orderApiFlags = array_unique($orderApiFlags);
-
-            $extensionAttributes = $order->getExtensionAttributes();
-
-            $extensionAttributes = $extensionAttributes ? : $this->orderExtensionFactory->create();
-
-            $extensionAttributes->setCustomerBenefitApiFlag(
-                implode(
-                    ',',
-                    $orderApiFlags
-                )
-            );
-
-            foreach ($orderApiFlags as $orderApiFlag) {
-                $extensionAttributes->setData(
-                    $orderApiFlag,
-                    true
-                );
-            }
-
-            $order->setExtensionAttributes($extensionAttributes);
-        }
+        $order->setExtensionAttributes($extensionAttributes);
     }
 }

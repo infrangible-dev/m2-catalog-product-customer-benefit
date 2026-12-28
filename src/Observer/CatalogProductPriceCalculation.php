@@ -2,93 +2,65 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Observer;
 
 use FeWeDev\Base\Variables;
 use Infrangible\CatalogProductCustomerBenefit\Model\Calculation\CustomerBenefitFactory;
-use Infrangible\CatalogProductCustomerBenefit\Model\CustomerBenefit;
 use Infrangible\CatalogProductCustomerBenefit\Model\ResourceModel\CustomerBenefit\CollectionFactory;
 use Infrangible\CatalogProductPriceCalculation\Model\Calculations;
+use Infrangible\Core\Helper\Stores;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Magento\Framework\Exception\LocalizedException;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Adds the active benefits of the website to the price calculations.
  */
 class CatalogProductPriceCalculation implements ObserverInterface
 {
-    /** @var CollectionFactory */
-    protected $collectionFactory;
-
-    /** @var CustomerBenefitFactory */
-    protected $customerBenefitCalculationFactory;
-
-    /** @var Variables */
-    protected $variables;
-
+    /**
+     * @param CollectionFactory $collectionFactory
+     * @param CustomerBenefitFactory $calculationFactory
+     * @param Stores $storeHelper
+     * @param Variables $variables
+     */
     public function __construct(
-        CollectionFactory $collectionFactory,
-        CustomerBenefitFactory $customerBenefitCalculationFactory,
-        Variables $variables
+        protected CollectionFactory $collectionFactory,
+        protected CustomerBenefitFactory $calculationFactory,
+        protected Stores $storeHelper,
+        protected Variables $variables
     ) {
-        $this->collectionFactory = $collectionFactory;
-        $this->customerBenefitCalculationFactory = $customerBenefitCalculationFactory;
-        $this->variables = $variables;
     }
 
     /**
-     * @throws \Exception
+     * Adds the benefits to the calculations of the event.
+     *
+     * @param Observer $observer
+     *
+     * @return void
+     * @throws LocalizedException
      */
-    public function execute(Observer $observer)
+    public function execute(Observer $observer): void
     {
-        /** @var Calculations $calculations */
         $calculations = $observer->getData('calculations');
+
+        if (! $calculations instanceof Calculations) {
+            return;
+        }
 
         $collection = $this->collectionFactory->create();
         $collection->addActiveFilter();
+        $collection->addWebsiteFilter($this->variables->intValue($this->storeHelper->getWebsite()->getId()));
+        $collection->addPriorityOrder();
 
-        /** @var CustomerBenefit $customerBenefit */
-        foreach ($collection as $customerBenefit) {
-            $customerBenefitCalculation = $this->customerBenefitCalculationFactory->create();
-
-            $customerBenefitCalculation->setSourceProductId(
-                $this->variables->intValue($customerBenefit->getSourceProductId())
-            );
-            if ($customerBenefit->getSourceProductOptionId()) {
-                $customerBenefitCalculation->setSourceProductOptionId(
-                    $this->variables->intValue($customerBenefit->getSourceProductOptionId())
-                );
-            }
-            if ($customerBenefit->getSourceProductOptionValueId()) {
-                $customerBenefitCalculation->setSourceProductOptionValueId(
-                    $this->variables->intValue($customerBenefit->getSourceProductOptionValueId())
-                );
-            }
-            $customerBenefitCalculation->setTargetProductId(
-                $this->variables->intValue($customerBenefit->getTargetProductId())
-            );
-            if ($customerBenefit->getPrice()) {
-                $customerBenefitCalculation->setPrice(floatval($customerBenefit->getPrice()));
-            }
-            if ($customerBenefit->getDiscount()) {
-                $customerBenefitCalculation->setDiscount($this->variables->intValue($customerBenefit->getDiscount()));
-            }
-            if ($customerBenefit->getCreatedAtDaysBefore()) {
-                $customerBenefitCalculation->setCreatedAtDaysBefore(
-                    $this->variables->intValue($customerBenefit->getCreatedAtDaysBefore())
-                );
-            }
-            if ($customerBenefit->getCustomerGroupIds()) {
-                $customerBenefitCalculation->setCustomerGroupIds($customerBenefit->getCustomerGroupIds());
-            }
-            $customerBenefitCalculation->setPriority($this->variables->intValue($customerBenefit->getPriority()));
-            $customerBenefitCalculation->setWebsiteId(
-                $this->variables->intValue($customerBenefit->getWebsiteId())
-            );
-
-            $calculations->addCalculation($customerBenefitCalculation);
+        foreach ($collection as $benefit) {
+            $calculations->addCalculation($this->calculationFactory->create(['benefit' => $benefit]));
         }
     }
 }

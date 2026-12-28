@@ -2,275 +2,268 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Helper;
 
 use FeWeDev\Base\Variables;
 use Infrangible\CatalogProductCustomerBenefit\Model\CustomerBenefit;
+use Infrangible\CatalogProductCustomerBenefit\Model\CustomerPeriod;
 use Infrangible\CatalogProductCustomerBenefit\Model\ResourceModel\CustomerBenefit\CollectionFactory;
+use Infrangible\CatalogProductCustomerBenefit\Model\SelectedOptions;
+use Infrangible\CatalogProductCustomerBenefit\Model\Visitor;
 use Infrangible\CatalogProductCustomerPrice\Helper\Cache;
-use Infrangible\Core\Helper\Attribute;
-use Infrangible\Core\Helper\Customer;
-use Infrangible\Core\Helper\Database;
-use Infrangible\Core\Helper\Stores;
-use Magento\Customer\Model\Session;
-use Magento\Framework\App\Helper\AbstractHelper;
-use Magento\Framework\App\Helper\Context;
+use Infrangible\Core\Helper\Customer as CustomerHelper;
+use Infrangible\Core\Helper\Product as ProductHelper;
+use Magento\Framework\App\Http\Context;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Sales\Model\Order\Item;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Finds the benefits of products.
  */
-class Data extends AbstractHelper
+class Data
 {
-    /** @var Variables */
-    protected $variables;
+    /** The available benefits with "Days After Created At" in the context of the page cache. */
+    public const CONTEXT_BENEFIT_IDS = 'customer_benefit_ids';
 
-    /** @var Customer */
-    protected $customerHelper;
-
-    /** @var CollectionFactory */
-    protected $collectionFactory;
-
-    /** @var Cache */
-    protected $cacheHelper;
-
-    /** @var Stores */
-    protected $storeHelper;
-
-    /** @var CollectionFactory */
-    protected $customerBenefitCollectionFactory;
-
-    /** @var Session */
-    protected $customerSession;
-
-    /** @var Attribute */
-    protected $attributeHelper;
-
-    /** @var Database */
-    protected $databaseHelper;
-
+    /**
+     * @param CollectionFactory $collectionFactory
+     * @param SelectedOptions $selectedOptions
+     * @param CustomerPeriod $customerPeriod
+     * @param Cache $cacheHelper
+     * @param CustomerHelper $customerHelper
+     * @param ProductHelper $productHelper
+     * @param Visitor $visitor
+     * @param Context $httpContext
+     * @param Variables $variables
+     */
     public function __construct(
-        Context $context,
-        CollectionFactory $collectionFactory,
-        Customer $customerHelper,
-        Variables $variables,
-        Cache $cacheHelper,
-        Stores $storeHelper,
-        CollectionFactory $customerBenefitCollectionFactory,
-        Session $customerSession,
-        Attribute $attributeHelper,
-        Database $databaseHelper
+        protected CollectionFactory $collectionFactory,
+        protected SelectedOptions $selectedOptions,
+        protected CustomerPeriod $customerPeriod,
+        protected Cache $cacheHelper,
+        protected CustomerHelper $customerHelper,
+        protected ProductHelper $productHelper,
+        protected Visitor $visitor,
+        protected Context $httpContext,
+        protected Variables $variables
     ) {
-        parent::__construct($context);
-
-        $this->collectionFactory = $collectionFactory;
-        $this->customerHelper = $customerHelper;
-        $this->variables = $variables;
-        $this->cacheHelper = $cacheHelper;
-        $this->storeHelper = $storeHelper;
-        $this->customerBenefitCollectionFactory = $customerBenefitCollectionFactory;
-        $this->customerSession = $customerSession;
-        $this->attributeHelper = $attributeHelper;
-        $this->databaseHelper = $databaseHelper;
     }
 
     /**
-     * @throws \Exception
+     * Returns the benefits of an ordered product as customer prices to create when the order is paid.
+     *
+     * For each target product, this is the matching benefit with the highest priority.
+     *
+     * @param Item $item
+     * @param int $customerId
+     * @param int $websiteId
+     *
+     * @return array
+     * @phpstan-return list<array<string, mixed>>
      */
-    public function getTargetProductPriceData(
-        int $sourceProductId,
-        array $sourceProductOptionIds,
-        array $sourceProductOptionValueIds,
-        array $customerBenefitOptionIds,
-        int $customerId
-    ): array {
-        $website = $this->storeHelper->getWebsite();
-        $websiteId = $website->getId();
+    public function getOrderItemBenefits(Item $item, int $customerId, int $websiteId): array
+    {
+        $customer = $this->customerHelper->loadCustomer($customerId);
+        $selectedOptions = null;
+        $prices = [];
 
-        $currentTimestamp = (new \DateTime())->getTimestamp();
+        $benefits = $this->getSourceProductBenefits(
+            $this->variables->intValue($item->getProductId() ?? 0),
+            $websiteId,
+            $this->variables->intValue($customer->getGroupId())
+        );
 
-        $customer = $this->customerHelper->loadCustomer($this->variables->intValue($customerId));
-        $customerCheckTimestamp = $this->getCustomerCheckTimestamp($customer);
+        foreach ($benefits as $benefit) {
+            $targetProductId = $benefit->getNumber('target_product_id');
+            $selectedOptions ??= $this->selectedOptions->getOrderItemOptions($item);
 
-        $collection = $this->collectionFactory->create();
-        $collection->addSourceProductFilter($this->variables->intValue($sourceProductId));
-        $collection->addActiveFilter();
-        $collection->addPriorityOrder();
-        $collection->addWebsiteFilter($this->variables->intValue($websiteId));
-        $collection->addCustomerGroupFilter($this->variables->intValue($customer->getGroupId()));
-
-        $isPaid = false;
-
-        /** @var CustomerBenefit $customerBenefit */
-        foreach ($collection as $customerBenefit) {
-            $sourceProductOptionId = $customerBenefit->getSourceProductOptionId();
-
-            if ($sourceProductOptionId) {
-                $hasProductOption = false;
-
-                foreach ($sourceProductOptionIds as $optionId) {
-                    if ($optionId == $sourceProductOptionId) {
-                        $hasProductOption = true;
-                    }
-                }
-
-                if (! $hasProductOption) {
-                    continue;
-                }
-
-                foreach ($customerBenefitOptionIds as $optionId) {
-                    if ($optionId == $sourceProductOptionId) {
-                        $isPaid = true;
-                    }
-                }
+            if (array_key_exists($targetProductId, $prices) ||
+                ! $this->selectedOptions->isMatching($benefit, $selectedOptions) ||
+                ! $this->customerPeriod->isAvailable($benefit, $customer)) {
+                continue;
             }
 
-            $sourceProductOptionValueId = $customerBenefit->getSourceProductOptionValueId();
+            // the customer already paid the price of the target product with the option
+            $isPaid = $this->selectedOptions->isBooked($benefit, $item->getProduct());
 
-            if ($sourceProductOptionValueId) {
-                $hasProductOptionValue = false;
-
-                foreach ($sourceProductOptionValueIds as $optionValueId) {
-                    if ($optionValueId == $sourceProductOptionValueId) {
-                        $hasProductOptionValue = true;
-                    }
-                }
-
-                if (! $hasProductOptionValue) {
-                    continue;
-                }
-            }
-
-            $createdAtDaysBefore = $customerBenefit->getCreatedAtDaysBefore();
-
-            if ($createdAtDaysBefore) {
-                $checkTimestamp = $customerCheckTimestamp + $createdAtDaysBefore * 24 * 60 * 60;
-
-                if ($currentTimestamp > $checkTimestamp) {
-                    continue;
-                }
-            }
-
-            return [
-                'customer_benefit_id' => $customerBenefit->getId(),
-                'target_product_id'   => $customerBenefit->getTargetProductId(),
-                'price'               => $isPaid ? 0 : $customerBenefit->getPrice(),
-                'discount'            => $isPaid ? null : $customerBenefit->getDiscount(),
-                'limit'               => $customerBenefit->getLimit(),
-                'priority'            => $customerBenefit->getPriority(),
-                'api_flag'            => $customerBenefit->getApiFlag()
+            $prices[ $targetProductId ] = [
+                'customer_benefit_id' => $benefit->getId(),
+                'target_product_id'   => $targetProductId,
+                'price'               => $isPaid ? 0 : $benefit->getData('price'),
+                'discount'            => $isPaid ? null : $benefit->getData('discount'),
+                'limit'               => $benefit->getData('limit'),
+                'priority'            => $benefit->getData('priority'),
+                'website_id'          => $benefit->getData('website_id'),
+                'api_flag'            => $benefit->getData('api_flag')
             ];
         }
 
-        return [];
+        return array_values($prices);
     }
 
     /**
-     * @throws \Exception
+     * Returns the benefit that an option books for the current customer, or null if none is available.
+     *
+     * @param int $productId
+     * @param int $optionId
+     *
+     * @return CustomerBenefit|null
+     * @throws LocalizedException
+     */
+    public function getOptionBenefit(int $productId, int $optionId): ?CustomerBenefit
+    {
+        $benefits = $this->getSourceProductBenefits(
+            $productId,
+            $this->visitor->getWebsiteId(),
+            $this->visitor->getCustomerGroupId()
+        );
+
+        foreach ($benefits as $benefit) {
+            if ($benefit->getNumber('source_product_option_id') === $optionId &&
+                $this->isAvailable($benefit)) {
+                return $benefit;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns the price of the target product with a benefit.
+     *
+     * @param CustomerBenefit $benefit
+     *
+     * @return float
+     * @throws LocalizedException
+     */
+    public function getTargetProductPrice(CustomerBenefit $benefit): float
+    {
+        $price = $benefit->getData('price');
+
+        if (is_numeric($price)) {
+            return (float)$price;
+        }
+
+        $targetProduct = $this->productHelper->loadProduct(
+            $benefit->getNumber('target_product_id'),
+            $this->visitor->getStoreId()
+        );
+
+        return round((float)$targetProduct->getFinalPrice() * (100 - $benefit->getNumber('discount')) / 100, 2);
+    }
+
+    /**
+     * Returns the IDs of the benefits that the current customer only gets for some days.
+     *
+     * @return array
+     * @phpstan-return list<int>
+     */
+    public function getAvailablePeriodBenefitIds(): array
+    {
+        $customer = $this->visitor->getCustomer();
+
+        if ($customer === null) {
+            return [];
+        }
+
+        $collection = $this->collectionFactory->create();
+        $collection->addActiveFilter();
+        $collection->addOptionPeriodFilter();
+
+        $benefitIds = [];
+
+        /** @var CustomerBenefit $benefit */
+        foreach ($collection as $benefit) {
+            if ($this->customerPeriod->isAvailable($benefit, $customer)) {
+                $benefitIds[] = $this->variables->intValue($benefit->getId());
+            }
+        }
+
+        return $benefitIds;
+    }
+
+    /**
+     * Cleans the cached pages of the products whose benefits changed since the last call.
+     *
+     * @return void
      */
     public function cleanProductCache(): void
     {
+        $columns = [
+            'price',
+            'discount',
+            'priority',
+            'website_id',
+            'active',
+            'customer_group_ids',
+            'created_at_days_before',
+            'source_product_option_id'
+        ];
+
         $this->cacheHelper->cleanProductCache(
             'customer_benefit',
             'catalog_product_customer_benefit',
             'target_product_id',
-            ['price', 'discount', 'priority', 'website_id']
+            $columns
+        );
+        // the page of the source product shows the price of the option
+        $this->cacheHelper->cleanProductCache(
+            'customer_benefit_source',
+            'catalog_product_customer_benefit',
+            'source_product_id',
+            array_merge($columns, ['target_product_id'])
         );
     }
 
     /**
-     * @return CustomerBenefit[]
+     * Returns the active benefits of a source product, the ones with the highest priority first.
      *
-     * @throws \Exception
+     * @param int $productId
+     * @param int $websiteId
+     * @param int $customerGroupId
+     *
+     * @return CustomerBenefit[]
      */
-    public function getSourceProductOptionCustomerBenefits(
-        int $sourceProductId,
-        int $sourceProductOptionId,
-        bool $checkCustomerCreatedAtDaysBefore
-    ): array {
-        $customerBenefitCollection = $this->customerBenefitCollectionFactory->create();
+    private function getSourceProductBenefits(int $productId, int $websiteId, int $customerGroupId): array
+    {
+        $collection = $this->collectionFactory->create();
 
-        $customerBenefitCollection->addSourceProductFilter($sourceProductId);
-        $customerBenefitCollection->addSourceProductOptionFilter($sourceProductOptionId);
-        $customerBenefitCollection->addWebsiteFilter(
-            $this->variables->intValue($this->storeHelper->getWebsite()->getId())
-        );
-        $customerBenefitCollection->addActiveFilter();
-        $customerBenefitCollection->addPriorityOrder();
+        $collection->addSourceProductFilter($productId);
+        $collection->addWebsiteFilter($websiteId);
+        $collection->addCustomerGroupFilter($customerGroupId);
+        $collection->addActiveFilter();
+        $collection->addPriorityOrder();
 
-        $customerBenefits = [];
+        /** @var CustomerBenefit[] $benefits */
+        $benefits = $collection->getItems();
 
-        /** @var CustomerBenefit $customerBenefit */
-        foreach ($customerBenefitCollection as $customerBenefit) {
-            if (! $checkCustomerCreatedAtDaysBefore || $customerBenefit->checkCreatedAtDaysBefore()) {
-                $customerBenefits[] = $customerBenefit;
-            }
-        }
-
-        return $customerBenefits;
+        return $benefits;
     }
 
     /**
-     * @throws \Exception
+     * Checks whether the benefit is still available for the current customer.
+     *
+     * While Magento creates a page for the cache, the customer is only known from the context.
+     *
+     * @param CustomerBenefit $benefit
+     *
+     * @return bool
      */
-    public function getCheckTimestamp(): ?int
+    private function isAvailable(CustomerBenefit $benefit): bool
     {
-        $customerId = $this->customerSession->getCustomerId();
+        $benefitIds = $this->httpContext->getValue(self::CONTEXT_BENEFIT_IDS);
 
-        if (! $customerId) {
-            return null;
-        }
-
-        $customerId = $this->variables->intValue($customerId);
-
-        return $this->getCustomerIdCheckTimestamp($customerId);
-    }
-
-    public function getCustomerIdCheckTimestamp(int $customerId): int
-    {
-        $customer = $this->customerHelper->loadCustomer($customerId);
-
-        return $this->getCustomerCheckTimestamp($customer);
-    }
-
-    public function getCustomerCheckTimestamp(\Magento\Customer\Model\Customer $customer): int
-    {
-        $customerCheckTimestamp = $customer->getCreatedAtTimestamp();
-
-        $additionalAttributeIds =
-            $this->storeHelper->getExplodedConfigValues('infrangible_catalogproductcustomerbenefit/customer/check');
-
-        foreach ($additionalAttributeIds as $additionalAttributeId) {
-            foreach ([$customer->getStoreId(), 0] as $storeId) {
-                try {
-                    $attributeValue = $this->attributeHelper->getAttributeValue(
-                        $this->databaseHelper->getDefaultConnection(),
-                        \Magento\Customer\Model\Customer::ENTITY,
-                        $this->variables->stringValue($additionalAttributeId),
-                        $this->variables->intValue($customer->getId()),
-                        $this->variables->intValue($storeId)
-                    );
-
-                    if ($attributeValue) {
-                        $attributeValueDatetime = \DateTime::createFromFormat(
-                            'Y-m-d H:i:s',
-                            $attributeValue
-                        );
-
-                        if ($attributeValueDatetime) {
-                            $attributeValueTimestamp = $attributeValueDatetime->getTimestamp();
-
-                            if ($attributeValueTimestamp > $customerCheckTimestamp) {
-                                $customerCheckTimestamp = $attributeValueTimestamp;
-                            }
-                        }
-                    }
-                } catch (\Exception $exception) {
-                }
-            }
-        }
-
-        return $customerCheckTimestamp;
+        return in_array(
+            $this->variables->stringValueOrDefault($benefit->getId()),
+            is_string($benefitIds) ? explode(',', $benefitIds) : [],
+            true
+        ) ||
+            $this->customerPeriod->isAvailable($benefit, $this->visitor->getCustomer());
     }
 }

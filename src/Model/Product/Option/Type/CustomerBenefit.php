@@ -2,51 +2,88 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductCustomerBenefit\Model\Product\Option\Type;
 
 use Magento\Catalog\Model\Product\Option\Type\DefaultType;
 use Magento\Framework\Exception\LocalizedException;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * The option type "Customer Benefit": the customer pays the price of the target product with the source product.
  */
 class CustomerBenefit extends DefaultType
 {
-    /**
-     * @throws LocalizedException
-     */
-    public function prepareForCart()
-    {
-        if ($this->getDataUsingMethod('is_valid')) {
-            $userValue = $this->getDataUsingMethod('user_value');
+    /** The type of the option in the database. */
+    public const TYPE_CHECKBOX = 'benefit_checkbox';
 
-            return $userValue != 0 ? $userValue : null;
+    /**
+     * Rejects the option if no benefit is available for the customer.
+     *
+     * @param array $values
+     *
+     * @return $this
+     * @throws LocalizedException
+     * @phpstan-param array<int|string, mixed> $values
+     */
+    public function validateUserValue($values): static
+    {
+        parent::validateUserValue($values);
+
+        // Magento declares the price as always set
+        /** @var float|null $price */
+        $price = $this->getOption()->getPrice();
+
+        if ($price === null && $this->getDataUsingMethod('user_value')) {
+            $this->setData('is_valid', false);
+
+            throw new LocalizedException(__('%1 is not available.', $this->getOption()->getTitle()));
         }
 
-        throw new LocalizedException(
-            __('We can\'t add the product to the cart because of an option validation issue.')
-        );
+        return $this;
     }
 
     /**
+     * Returns the value for the cart, or null if the option is not selected.
+     *
+     * @return string|null
+     */
+    public function prepareForCart(): ?string
+    {
+        return $this->getDataUsingMethod('user_value') ? '1' : null;
+    }
+
+    /**
+     * Returns the text that the cart and the order show for the selected option.
+     *
+     * @param string $optionValue
+     *
+     * @return string
      * @throws LocalizedException
      */
     public function getFormattedOptionValue($optionValue): string
     {
         $option = $this->getOption();
 
-        return $option->getData('label') ? $option->getData('label') : $option->getTitle();
+        $label = $option->getData('label');
+
+        return is_string($label) && $label !== '' ? $label : (string)$option->getTitle();
     }
 
     /**
+     * Returns the text for emails and documents.
+     *
+     * @param string $optionValue
+     *
+     * @return string
      * @throws LocalizedException
      */
     public function getPrintableOptionValue($optionValue): string
     {
-        $option = $this->getOption();
-
-        return $option->getData('label') ? $option->getData('label') : $option->getTitle();
+        return $this->getFormattedOptionValue($optionValue);
     }
 }
