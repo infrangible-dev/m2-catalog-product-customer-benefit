@@ -71,6 +71,11 @@ Stores > Configuration > Infrangible Solutions > Catalog Product Customer Benefi
   of a bug in Magento. [Infrangible Page Cache Vary Fix](https://www.infrangible.dev/modules/page-cache-vary-fix)
   solves it.
 
+## Hyvä
+
+Hyvä themes are supported. The prices on the product page need
+[Infrangible Catalog Product Price Calculation Hyvä](https://www.infrangible.dev/modules/catalog-product-price-calculation-hyva).
+
 ## Requirements
 
 - Magento Open Source or Adobe Commerce 2.4.6 or newer

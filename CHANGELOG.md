@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.0
+
+### Added
+
+- Hyvä themes show the option type "Customer Benefit" on the product page and add its price.
+
 ## 4.0.0
 
 ### Breaking changes

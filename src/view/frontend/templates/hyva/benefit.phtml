@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+use Infrangible\CatalogProductCustomerBenefit\Block\Product\View\Options\Type\CustomerBenefit;
+use Magento\Framework\Escaper;
+
+/** @var CustomerBenefit $block */
+/** @var Escaper $escaper */
+
+$option = $block->getOption();
+$optionId = (string)$option->getId();
+$fieldName = 'options[' . $optionId . ']';
+$checkboxId = 'checkbox_options_' . $optionId;
+$price = $block->getBenefitPrice();
+$isShown = $price !== null && $option->getData('frontend');
+$isSelected = $block->isSelected();
+?>
+<div class="mb-4" data-customer-benefit>
+    <?php // sent if the checkbox is not selected or not shown ?>
+    <input type="hidden" name="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+           value="<?= $isSelected && ! $isShown ? '1' : '0' ?>">
+    <?php if ($isShown): ?>
+        <span class="mb-1 text-base font-normal"><?= $escaper->escapeHtml($option->getTitle()) ?></span>
+        <label class="flex items-center gap-2" for="<?= $escaper->escapeHtmlAttr($checkboxId) ?>">
+            <input type="checkbox" value="1" class="product-custom-option form-checkbox"
+                   name="<?= $escaper->escapeHtmlAttr($fieldName) ?>"
+                   id="<?= $escaper->escapeHtmlAttr($checkboxId) ?>"
+                   data-option-id="<?= $escaper->escapeHtmlAttr($optionId) ?>_1"
+                   <?= $option->getIsRequire() ? 'required' : '' ?>
+                   <?= $isSelected ? 'checked' : '' ?>>
+            <span><?= $escaper->escapeHtml($option->getData('label') ?: $option->getTitle()) ?></span>
+            <?= /* @noEscape */ $block->getPriceText($price) ?>
+        </label>
+    <?php endif; ?>
+</div>
